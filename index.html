@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A Gift From the Heart</title>
+<meta name="robots" content="noindex">
+<style>
+  :root {
+    --red: #c62828;
+    --red-dark: #8e1b1b;
+    --green: #1f6f43;
+    --green-dark: #14502f;
+    --gold: #f2b632;
+    --cream: #fff8ec;
+    --snow: #ffffff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #3b2a22;
+    background:
+      radial-gradient(circle at 20% 10%, #2f8a5a 0, transparent 45%),
+      radial-gradient(circle at 80% 90%, #0f4a2c 0, transparent 50%),
+      linear-gradient(160deg, #1f6f43, #14502f);
+    overflow-x: hidden;
+  }
+
+  /* Falling snow */
+  .snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .flake {
+    position: absolute; top: -20px; color: #fff; opacity: .85;
+    animation: fall linear infinite;
+    text-shadow: 0 0 4px rgba(255,255,255,.6);
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) translateX(30px) rotate(360deg); }
+  }
+  @media (prefers-reduced-motion: reduce) { .flake { animation: none; display: none; } }
+
+  .wrap { position: relative; z-index: 1; width: 100%; max-width: 420px; }
+
+  /* The "picture frame" card */
+  .frame {
+    position: relative;
+    background: var(--cream);
+    border-radius: 26px;
+    padding: 34px 22px 26px;
+    text-align: center;
+    box-shadow: 0 14px 34px rgba(0,0,0,.35);
+    /* candy-cane border */
+    border: 12px solid transparent;
+    background-image:
+      linear-gradient(var(--cream), var(--cream)),
+      repeating-linear-gradient(45deg, var(--red) 0 14px, #fff 14px 28px);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+  }
+  .bow {
+    position: absolute; top: -34px; left: 50%; transform: translateX(-50%);
+    font-size: 54px; line-height: 1; filter: drop-shadow(0 3px 2px rgba(0,0,0,.25));
+  }
+  .corner { position: absolute; font-size: 26px; }
+  .c1 { top: 8px; left: 10px; } .c2 { top: 8px; right: 10px; }
+  .c3 { bottom: 8px; left: 10px; } .c4 { bottom: 8px; right: 10px; }
+
+  .eyebrow { margin: 8px 0 2px; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--green); font-weight: 700; }
+  h1 {
+    margin: 0 0 4px;
+    font-family: "Georgia", "Palatino", serif;
+    font-size: 30px; line-height: 1.15; color: var(--red);
+  }
+  .sub { margin: 0 0 18px; font-size: 16px; color: #6b4f43; }
+
+  /* Ornament play button */
+  .ornament-wrap { position: relative; width: 190px; margin: 6px auto 8px; }
+  .hook { width: 22px; height: 16px; margin: 0 auto -2px; background: linear-gradient(#e0b13a, #b88a1c); border-radius: 4px 4px 0 0; }
+  .string { width: 2px; height: 22px; margin: 0 auto; background: #b88a1c; }
+  #play {
+    position: relative;
+    width: 168px; height: 168px; border-radius: 50%;
+    margin: 0 auto; display: flex; align-items: center; justify-content: center;
+    border: 0; cursor: pointer; color: #fff;
+    background: radial-gradient(circle at 32% 28%, #ff7a6b 0, var(--red) 45%, var(--red-dark) 100%);
+    box-shadow: 0 10px 20px rgba(142,27,27,.45), inset 0 -8px 14px rgba(0,0,0,.18);
+    transition: transform .12s ease;
+    animation: sway 3.2s ease-in-out infinite;
+    transform-origin: 50% -30px;
+  }
+  #play::before { /* gold stripe */
+    content: ""; position: absolute; left: 6%; right: 6%; top: 50%; height: 14px; transform: translateY(-50%) rotate(-12deg);
+    background: repeating-linear-gradient(90deg, var(--gold) 0 10px, #ffd870 10px 20px);
+    border-radius: 7px; opacity: .55;
+  }
+  #play::after { /* shine */
+    content: ""; position: absolute; top: 14%; left: 20%; width: 30px; height: 18px;
+    background: rgba(255,255,255,.55); border-radius: 50%; transform: rotate(-30deg);
+  }
+  #play:active { transform: scale(.95); }
+  @keyframes sway { 0%,100% { transform: rotate(-3deg);} 50% { transform: rotate(3deg);} }
+  #play.playing { animation: none; }
+  #play svg { position: relative; z-index: 2; width: 70px; height: 70px; fill: #fff; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+  .icon-pause { display: none; }
+  #play.playing .icon-play { display: none; }
+  #play.playing .icon-pause { display: block; }
+  #play:focus-visible, .nav:focus-visible { outline: 4px solid var(--gold); outline-offset: 4px; }
+
+  .tap-hint { margin: 10px 0 14px; font-size: 17px; color: var(--green-dark); font-weight: 700; }
+
+  /* Progress */
+  .progress { margin: 0 4px; }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 36px; background: transparent; margin: 0; touch-action: none;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 12px; border-radius: 6px;
+    background: linear-gradient(to right, var(--green) var(--pct, 0%), #e6dccb var(--pct, 0%));
+  }
+  input[type=range]::-moz-range-track { height: 12px; border-radius: 6px; background: #e6dccb; }
+  input[type=range]::-moz-range-progress { height: 12px; border-radius: 6px; background: var(--green); }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 30px; height: 30px; border-radius: 50%; margin-top: -9px;
+    background: radial-gradient(circle at 35% 30%, #ffe08a, var(--gold)); border: 3px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.35);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 24px; height: 24px; border-radius: 50%; background: var(--gold); border: 3px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.35);
+  }
+  .times { display: flex; justify-content: space-between; font-size: 15px; color: #6b4f43; margin-top: -2px; font-variant-numeric: tabular-nums; }
+
+  /* Nav */
+  .navrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; }
+  .nav {
+    flex: 1; min-height: 52px; border: 0; border-radius: 26px; cursor: pointer;
+    background: var(--green); color: #fff; font-size: 16px; font-weight: 700; font-family: inherit;
+    box-shadow: 0 4px 0 var(--green-dark);
+  }
+  .nav:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--green-dark); }
+  .nav[disabled] { opacity: .35; box-shadow: none; }
+  .badge {
+    min-width: 74px; padding: 6px 10px; border-radius: 14px; background: #fff; border: 2px dashed var(--red);
+    color: var(--red); font-weight: 700; font-size: 13px; line-height: 1.1;
+  }
+  .badge b { display: block; font-size: 24px; font-family: Georgia, serif; }
+
+  .message { display: none; margin-top: 16px; padding: 14px; border-radius: 14px; background: #fff1f0; border: 2px solid #f1b5b0; color: var(--red-dark); font-size: 17px; line-height: 1.4; }
+  .message.show { display: block; }
+
+  .footer { margin-top: 16px; font-size: 15px; color: #6b4f43; }
+</style>
+</head>
+<body>
+<div class="snow" id="snow" aria-hidden="true"></div>
+
+<main class="wrap">
+  <section class="frame">
+    <div class="bow" aria-hidden="true">🎀</div>
+    <span class="corner c1" aria-hidden="true">🌲</span>
+    <span class="corner c2" aria-hidden="true">⭐</span>
+    <span class="corner c3" aria-hidden="true">🎁</span>
+    <span class="corner c4" aria-hidden="true">🔔</span>
+
+    <p class="eyebrow">Merry Christmas</p>
+    <h1>A Gift From the Heart</h1>
+    <p class="sub">Hear why these special things were chosen for the frame</p>
+
+    <div class="ornament-wrap">
+      <div class="hook"></div>
+      <div class="string"></div>
+      <button id="play" type="button" aria-label="Play recording">
+        <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+        <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>
+      </button>
+    </div>
+    <p class="tap-hint" id="hint">Tap the ornament to listen</p>
+
+    <div class="progress">
+      <input type="range" id="seek" min="0" max="100" step="0.1" value="0" aria-label="Playback position">
+      <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+    </div>
+
+    <div class="message" id="msg" role="status"></div>
+    <p class="footer">Made with love 💝</p>
+  </section>
+</main>
+
+<audio id="audio" preload="metadata" playsinline></audio>
+
+<script>
+(function () {
+  var AUDIO_FOLDER = "audio"; // folder holding the recordings
+  var EXTENSION = ".mp3";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var audio = $("audio"), playBtn = $("play"), seek = $("seek"),
+      cur = $("cur"), dur = $("dur"), msg = $("msg"), hint = $("hint");
+
+  function fmt(s) {
+    if (!isFinite(s) || s < 0) s = 0;
+    var m = Math.floor(s / 60), r = Math.floor(s % 60);
+    return m + ":" + (r < 10 ? "0" : "") + r;
+  }
+
+  // Each QR code carries a private code, e.g. ?id=a1b2c3d4e5f6
+  var id = (new URLSearchParams(location.search).get("id") || "").toLowerCase();
+  var valid = /^[a-z0-9]{6,64}$/.test(id);
+
+  function showMessage(text) {
+    msg.innerHTML = text;
+    msg.classList.add("show");
+    playBtn.disabled = true;
+    playBtn.style.opacity = ".5";
+    playBtn.style.animation = "none";
+    hint.textContent = "";
+  }
+
+  audio.addEventListener("error", function () {
+    showMessage("🎄 This recording isn't ready yet.<br>Please check back soon!");
+  });
+
+  if (valid) {
+    audio.src = AUDIO_FOLDER + "/" + id + EXTENSION;
+  } else {
+    showMessage("🎄 Please scan your own QR code to hear your recording.");
+  }
+
+  audio.addEventListener("loadedmetadata", function () { dur.textContent = fmt(audio.duration); });
+
+  function setPlaying(on) {
+    playBtn.classList.toggle("playing", on);
+    playBtn.setAttribute("aria-label", on ? "Pause recording" : "Play recording");
+    hint.textContent = on ? "Playing… tap to pause" : (audio.currentTime > 0 && !audio.ended ? "Paused — tap to continue" : "Tap the ornament to listen");
+  }
+
+  playBtn.addEventListener("click", function () {
+    if (audio.paused) {
+      var p = audio.play();
+      if (p && p.catch) p.catch(function () {});
+    } else {
+      audio.pause();
+    }
+  });
+  audio.addEventListener("play", function () { setPlaying(true); });
+  audio.addEventListener("pause", function () { setPlaying(false); });
+  audio.addEventListener("ended", function () {
+    setPlaying(false);
+    hint.textContent = "Tap to listen again 🎄";
+    audio.currentTime = 0;
+    update();
+  });
+
+  var seeking = false;
+  function update() {
+    if (!seeking && audio.duration) {
+      seek.value = (audio.currentTime / audio.duration) * 100;
+    }
+    seek.style.setProperty("--pct", seek.value + "%");
+    cur.textContent = fmt(audio.currentTime);
+  }
+  audio.addEventListener("timeupdate", update);
+  seek.addEventListener("input", function () {
+    seeking = true;
+    seek.style.setProperty("--pct", seek.value + "%");
+    if (audio.duration) cur.textContent = fmt((seek.value / 100) * audio.duration);
+  });
+  seek.addEventListener("change", function () {
+    if (audio.duration) audio.currentTime = (seek.value / 100) * audio.duration;
+    seeking = false;
+  });
+
+  // Snowflakes
+  var snow = $("snow"), chars = ["❄", "❅", "❆", "•"];
+  for (var i = 0; i < 26; i++) {
+    var f = document.createElement("span");
+    f.className = "flake";
+    f.textContent = chars[i % chars.length];
+    f.style.left = Math.random() * 100 + "vw";
+    f.style.fontSize = (10 + Math.random() * 16) + "px";
+    f.style.animationDuration = (8 + Math.random() * 10) + "s";
+    f.style.animationDelay = (-Math.random() * 14) + "s";
+    snow.appendChild(f);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>QR Code Generator</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 20px; background: #fff8ec; color: #3b2a22; }
+  h1 { color: #c62828; margin-top: 0; }
+  h2 { margin-top: 0; color: #1f6f43; }
+  .panel { max-width: 760px; background: #fff; border: 2px solid #1f6f43; border-radius: 14px; padding: 18px; margin-bottom: 20px; }
+  label { display: block; font-weight: 700; margin: 10px 0 4px; }
+  input[type=text], input[type=number], input[type=password] { width: 100%; padding: 10px; font-size: 16px; border: 2px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: 140px; }
+  button { margin: 14px 8px 0 0; padding: 12px 18px; font-size: 16px; font-weight: 700; border: 0; border-radius: 10px; background: #1f6f43; color: #fff; cursor: pointer; }
+  button.red { background: #c62828; }
+  button:disabled { opacity: .5; }
+  .hint { font-size: 14px; color: #6b4f43; }
+  .status { margin-top: 10px; font-weight: 700; }
+  #sheet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; max-width: 900px; }
+  .card { text-align: center; border: 1px dashed #999; border-radius: 8px; padding: 8px; background: #fff; break-inside: avoid; page-break-inside: avoid; }
+  .card canvas { width: 100%; height: auto; max-width: 180px; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .panel, h1 { display: none; }
+    #sheet { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  }
+</style>
+</head>
+<body>
+<h1>🎄 QR Code Generator</h1>
+
+<div class="panel">
+  <h2>Step 1: Make the QR codes</h2>
+  <label for="base">Your published website address</label>
+  <input type="text" id="base" placeholder="https://yourusername.github.io/audio-player/">
+  <p class="hint">Fills in by itself when you open this page from your published site.</p>
+
+  <label for="secret">Secret phrase (make one up, keep it private, and never change it)</label>
+  <input type="password" id="secret" autocomplete="off" placeholder="e.g. my-secret-christmas-words">
+  <p class="hint">Each student's QR code and audio filename are scrambled from this phrase, so nobody can guess another student's link. Write the phrase down. You need the exact same phrase later to regenerate codes or rename files.</p>
+
+  <div class="row">
+    <div><label for="from">First number</label><input type="number" id="from" value="1" min="1"></div>
+    <div><label for="to">Last number</label><input type="number" id="to" value="120" min="1"></div>
+  </div>
+  <button id="gen">Generate QR codes</button>
+  <button id="zip" class="red" disabled>Download all as ZIP (PNG files)</button>
+  <button id="print" disabled>Print sheet</button>
+  <div class="status" id="status"></div>
+  <p class="hint">The number under each code is only for you, to match it to a student. It is not part of the link. Test one code with your phone before printing them all.</p>
+</div>
+
+<div class="panel">
+  <h2>Step 2: Rename your recordings</h2>
+  <p>Name your recordings <b>001.mp3, 002.mp3 ...</b> as you receive them. Select them here (same secret phrase and website address as above), and you'll get a ZIP of correctly renamed files. Upload the contents of that ZIP into the <code>audio</code> folder on GitHub.</p>
+  <input type="file" id="files" accept="audio/mpeg,.mp3" multiple>
+  <br><button id="rename" class="red">Make renamed ZIP</button>
+  <div class="status" id="status2"></div>
+  <p class="hint">Files stay on your computer. Nothing is uploaded by this page. Names that aren't numbers (like 007.mp3) are skipped and listed.</p>
+</div>
+
+<div id="sheet"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var base = $("base"), secret = $("secret"), sheet = $("sheet"), status = $("status"), status2 = $("status2");
+  var zipBtn = $("zip"), printBtn = $("print");
+
+  if (location.protocol.indexOf("http") === 0) {
+    base.value = location.href.replace(/qr-generator\.html.*$/, "").replace(/[?#].*$/, "");
+  }
+
+  function pad(n) { n = String(n); while (n.length < 3) n = "0" + n; return n; }
+
+  // Private code for a student number: first 12 hex chars of SHA-256(secret + ":" + number)
+  function codeFor(num) {
+    var data = new TextEncoder().encode(secret.value + ":" + parseInt(num, 10));
+    return crypto.subtle.digest("SHA-256", data).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+        return ("0" + b.toString(16)).slice(-2);
+      }).join("").slice(0, 12);
+    });
+  }
+
+  function normalizedBase() {
+    var url = base.value.trim();
+    if (!/^https?:\/\//.test(url)) return null;
+    if (url.slice(-1) !== "/") url += "/";
+    return url;
+  }
+
+  function makeCanvas(url, label) {
+    var qr = qrcode(0, "M");
+    qr.addData(url);
+    qr.make();
+    var count = qr.getModuleCount(), cell = 10, margin = 4 * cell, labelH = 70;
+    var size = count * cell + margin * 2;
+    var c = document.createElement("canvas");
+    c.width = size; c.height = size + labelH;
+    var g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = "#000";
+    for (var r = 0; r < count; r++)
+      for (var col = 0; col < count; col++)
+        if (qr.isDark(r, col)) g.fillRect(margin + col * cell, margin + r * cell, cell, cell);
+    g.fillStyle = "#c62828";
+    g.font = "bold 48px Georgia, serif";
+    g.textAlign = "center";
+    g.fillText(label, size / 2, size + 50);
+    return c;
+  }
+
+  function checkReady(st) {
+    if (typeof qrcode === "undefined" || typeof JSZip === "undefined") { st.textContent = "A needed library didn't load. Check your internet connection and reload."; return false; }
+    if (!window.crypto || !crypto.subtle) { st.textContent = "This page must be opened from your https:// website (not from a downloaded file)."; return false; }
+    if (secret.value.length < 6) { st.textContent = "Please enter a secret phrase of at least 6 characters."; return false; }
+    return true;
+  }
+
+  $("gen").onclick = function () {
+    if (!checkReady(status)) return;
+    var url = normalizedBase();
+    if (!url) { status.textContent = "Please enter your website address starting with https://"; return; }
+    var a = parseInt($("from").value, 10), b = parseInt($("to").value, 10);
+    if (!a || !b || b < a) { status.textContent = "Check the first/last numbers."; return; }
+    sheet.innerHTML = "";
+    var jobs = [];
+    for (var i = a; i <= b; i++) jobs.push(i);
+    Promise.all(jobs.map(function (i) {
+      return codeFor(i).then(function (code) { return { i: i, code: code }; });
+    })).then(function (list) {
+      list.forEach(function (item) {
+        var card = document.createElement("div"); card.className = "card";
+        var c = makeCanvas(url + "?id=" + item.code, pad(item.i));
+        c.dataset.id = pad(item.i);
+        card.appendChild(c);
+        sheet.appendChild(card);
+      });
+      status.textContent = "Made " + list.length + " QR codes.";
+      zipBtn.disabled = false; printBtn.disabled = false;
+    });
+  };
+
+  zipBtn.onclick = function () {
+    var zip = new JSZip(), canvases = sheet.querySelectorAll("canvas"), done = 0;
+    status.textContent = "Building ZIP…";
+    canvases.forEach(function (c) {
+      c.toBlob(function (blob) {
+        zip.file("qr-" + c.dataset.id + ".png", blob);
+        if (++done === canvases.length) save(zip, "qr-codes.zip", status);
+      });
+    });
+  };
+
+  function save(zip, name, st) {
+    zip.generateAsync({ type: "blob" }).then(function (content) {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(content);
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      st.textContent = "Downloaded " + name;
+    });
+  }
+
+  printBtn.onclick = function () { window.print(); };
+
+  $("rename").onclick = function () {
+    if (!checkReady(status2)) return;
+    var files = $("files").files;
+    if (!files.length) { status2.textContent = "Choose your .mp3 files first."; return; }
+    var zip = new JSZip(), skipped = [], count = 0;
+    var jobs = Array.prototype.map.call(files, function (f) {
+      var m = /^(\d+)\.mp3$/i.exec(f.name);
+      if (!m) { skipped.push(f.name); return Promise.resolve(); }
+      return codeFor(m[1]).then(function (code) { zip.file(code + ".mp3", f); count++; });
+    });
+    status2.textContent = "Working…";
+    Promise.all(jobs).then(function () {
+      if (!count) { status2.textContent = "No files named like 001.mp3 were found."; return; }
+      save(zip, "renamed-audio.zip", status2);
+      if (skipped.length) status2.textContent = "Renamed " + count + ". Skipped: " + skipped.join(", ");
+      else status2.textContent = "Renamed " + count + " files.";
+    });
+  };
+})();
+</script>
+</body>
+</html>
