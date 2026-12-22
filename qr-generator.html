@@ -9,23 +9,35 @@
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 20px; background: #fff8ec; color: #3b2a22; }
   h1 { color: #c62828; margin-top: 0; }
   h2 { margin-top: 0; color: #1f6f43; }
-  .panel { max-width: 760px; background: #fff; border: 2px solid #1f6f43; border-radius: 14px; padding: 18px; margin-bottom: 20px; }
+  .panel { max-width: 860px; background: #fff; border: 2px solid #1f6f43; border-radius: 14px; padding: 18px; margin-bottom: 20px; }
   label { display: block; font-weight: 700; margin: 10px 0 4px; }
-  input[type=text], input[type=number], input[type=password] { width: 100%; padding: 10px; font-size: 16px; border: 2px solid #ccc; border-radius: 8px; box-sizing: border-box; }
-  .row { display: flex; gap: 12px; flex-wrap: wrap; }
-  .row > div { flex: 1; min-width: 140px; }
+  input[type=text], input[type=password], textarea { width: 100%; padding: 10px; font-size: 16px; border: 2px solid #ccc; border-radius: 8px; box-sizing: border-box; font-family: inherit; }
+  textarea { height: 120px; }
   button { margin: 14px 8px 0 0; padding: 12px 18px; font-size: 16px; font-weight: 700; border: 0; border-radius: 10px; background: #1f6f43; color: #fff; cursor: pointer; }
   button.red { background: #c62828; }
-  button:disabled { opacity: .5; }
+  button.small { margin: 0; padding: 6px 10px; font-size: 14px; }
+  button:disabled { opacity: .5; cursor: default; }
   .hint { font-size: 14px; color: #6b4f43; }
   .status { margin-top: 10px; font-weight: 700; }
-  #sheet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; max-width: 900px; }
+  .fp { display: inline-block; font-family: monospace; font-size: 18px; background: #e8f4ec; border: 1px solid #1f6f43; padding: 2px 8px; border-radius: 6px; }
+  .bad { color: #c62828; } .good { color: #1f6f43; }
+  .group h2 { color: #c62828; margin: 18px 0 8px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; max-width: 900px; }
   .card { text-align: center; border: 1px dashed #999; border-radius: 8px; padding: 8px; background: #fff; break-inside: avoid; page-break-inside: avoid; }
   .card canvas { width: 100%; height: auto; max-width: 180px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; margin-top: 12px; }
+  th, td { border-bottom: 1px solid #e6dccb; padding: 6px 4px; text-align: left; vertical-align: middle; }
+  td input[type=text] { width: 70px; padding: 6px; font-size: 15px; }
+  td select { padding: 6px; font-size: 15px; }
+  td.fn { word-break: break-all; }
+  tr.dupe td { background: #fff1f0; } tr.skip td { opacity: .45; }
+  .missing { margin-top: 10px; font-size: 15px; }
+  progress { width: 100%; height: 18px; margin-top: 10px; }
   @media print {
     body { background: #fff; padding: 0; }
     .panel, h1 { display: none; }
-    #sheet { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .group { page-break-before: always; } .group:first-child { page-break-before: auto; }
+    .grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
   }
 </style>
 </head>
@@ -40,53 +52,92 @@
 
   <label for="secret">Secret phrase (make one up, keep it private, and never change it)</label>
   <input type="password" id="secret" autocomplete="off" placeholder="e.g. my-secret-christmas-words">
-  <p class="hint">Each student's QR code and audio filename are scrambled from this phrase, so nobody can guess another student's link. Write the phrase down. You need the exact same phrase later to regenerate codes or rename files.</p>
+  <label for="secret2">Type it again to check for typos</label>
+  <input type="password" id="secret2" autocomplete="off">
+  <p class="hint">Phrase check code: <span class="fp" id="fp">----</span> Write this code down with your phrase. Next time you type the phrase, if the check code is different, you typed it differently and the codes won't match.</p>
 
-  <div class="row">
-    <div><label for="from">First number</label><input type="number" id="from" value="1" min="1"></div>
-    <div><label for="to">Last number</label><input type="number" id="to" value="120" min="1"></div>
-  </div>
+  <label for="groups">Classes and how many students are in each (one per line, as <code>name=count</code>)</label>
+  <textarea id="groups">601=27
+602=27
+603=27
+604=27
+TOS=27</textarea>
+  <p class="hint">Students are numbered 1, 2, 3... in each class (for TOS, by their order on your list). Making extra codes does no harm. Unused ones just play "not ready yet."</p>
+
   <button id="gen">Generate QR codes</button>
   <button id="zip" class="red" disabled>Download all as ZIP (PNG files)</button>
   <button id="print" disabled>Print sheet</button>
   <div class="status" id="status"></div>
-  <p class="hint">The number under each code is only for you, to match it to a student. It is not part of the link. Test one code with your phone before printing them all.</p>
+  <p class="hint">Each code is labeled like <b>601-05</b> (class and number). Test one code with your phone before printing them all.</p>
 </div>
 
 <div class="panel">
-  <h2>Step 2: Rename your recordings</h2>
-  <p>Name your recordings <b>001.mp3, 002.mp3 ...</b> as you receive them. Select them here (same secret phrase and website address as above), and you'll get a ZIP of correctly renamed files. Upload the contents of that ZIP into the <code>audio</code> folder on GitHub.</p>
-  <input type="file" id="files" accept="audio/mpeg,.mp3" multiple>
-  <br><button id="rename" class="red">Make renamed ZIP</button>
+  <h2>Step 2: Convert and rename your recordings</h2>
+  <p>Name each recording by student, like <b>601-05.wav</b>, <b>603-14.m4a</b> or <b>TOS-07.mp3</b>. Choose the files here (same phrase and class list as above). Each is shrunk to a small mono MP3 and renamed with its private code. Files stay on your computer.</p>
+  <input type="file" id="files" accept="audio/*,.wav,.m4a,.mp3,.aac,.mp4" multiple>
+  <label><input type="checkbox" id="norm" checked> Even out the volume</label>
+  <div class="status" id="check"></div>
+  <div id="tablewrap"></div>
+  <div class="missing" id="missing"></div>
+  <button id="convert" class="red" disabled>Convert and download ZIP</button>
+  <progress id="prog" value="0" max="1" hidden></progress>
   <div class="status" id="status2"></div>
-  <p class="hint">Files stay on your computer. Nothing is uploaded by this page. Names that aren't numbers (like 007.mp3) are skipped and listed.</p>
+  <p class="hint">Check the table: fix a class or number if a name wasn't understood (the ▶ button lets you listen), and tick "skip" for bad takes. Red rows mean two files for the same student. Fix or skip one before converting. If a student re-records, you can re-convert later and upload over the old file.</p>
 </div>
 
 <div id="sheet"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var base = $("base"), secret = $("secret"), sheet = $("sheet"), status = $("status"), status2 = $("status2");
-  var zipBtn = $("zip"), printBtn = $("print");
+  var base = $("base"), secret = $("secret"), secret2 = $("secret2"), groupsBox = $("groups");
+  var sheet = $("sheet"), status = $("status"), status2 = $("status2");
+  var zipBtn = $("zip"), printBtn = $("print"), convertBtn = $("convert");
 
   if (location.protocol.indexOf("http") === 0) {
     base.value = location.href.replace(/qr-generator\.html.*$/, "").replace(/[?#].*$/, "");
   }
+  try { var saved = localStorage.getItem("groups"); if (saved) groupsBox.value = saved; } catch (e) {}
+  groupsBox.addEventListener("input", function () {
+    try { localStorage.setItem("groups", groupsBox.value); } catch (e) {}
+    renderTable();
+  });
 
-  function pad(n) { n = String(n); while (n.length < 3) n = "0" + n; return n; }
+  // ---------- helpers ----------
+  function pad2(n) { n = String(n); while (n.length < 2) n = "0" + n; return n; }
 
-  // Private code for a student number: first 12 hex chars of SHA-256(secret + ":" + number)
-  function codeFor(num) {
-    var data = new TextEncoder().encode(secret.value + ":" + parseInt(num, 10));
-    return crypto.subtle.digest("SHA-256", data).then(function (buf) {
+  function parseGroups() {
+    var out = [];
+    groupsBox.value.split(/\r?\n/).forEach(function (line) {
+      var m = /^\s*([A-Za-z0-9]+)\s*[=:]\s*(\d+)\s*$/.exec(line);
+      if (m && parseInt(m[2], 10) > 0) out.push({ name: m[1].toUpperCase(), count: parseInt(m[2], 10) });
+    });
+    return out;
+  }
+
+  function label(group, num) { return group + "-" + pad2(num); }
+
+  function sha256hex(text) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
       return Array.prototype.map.call(new Uint8Array(buf), function (b) {
         return ("0" + b.toString(16)).slice(-2);
-      }).join("").slice(0, 12);
+      }).join("");
     });
   }
+
+  // private code for a student: first 12 hex chars of SHA-256(secret + ":" + "601-05")
+  function codeFor(group, num) {
+    return sha256hex(secret.value + ":" + label(group, num)).then(function (h) { return h.slice(0, 12); });
+  }
+
+  function updateFingerprint() {
+    if (!window.crypto || !crypto.subtle || !secret.value) { $("fp").textContent = "----"; return; }
+    sha256hex("check:" + secret.value).then(function (h) { $("fp").textContent = h.slice(0, 4).toUpperCase(); });
+  }
+  secret.addEventListener("input", updateFingerprint);
 
   function normalizedBase() {
     var url = base.value.trim();
@@ -95,7 +146,14 @@
     return url;
   }
 
-  function makeCanvas(url, label) {
+  function checkSecret(st, needBoth) {
+    if (!window.crypto || !crypto.subtle) { st.textContent = "This page must be opened from your https:// website (not from a downloaded file)."; return false; }
+    if (secret.value.length < 6) { st.textContent = "Please enter a secret phrase of at least 6 characters."; return false; }
+    if (needBoth && secret.value !== secret2.value) { st.textContent = "The two secret phrases don't match. Retype the second box."; return false; }
+    return true;
+  }
+
+  function makeCanvas(url, text) {
     var qr = qrcode(0, "M");
     qr.addData(url);
     qr.make();
@@ -112,35 +170,49 @@
     g.fillStyle = "#c62828";
     g.font = "bold 48px Georgia, serif";
     g.textAlign = "center";
-    g.fillText(label, size / 2, size + 50);
+    g.fillText(text, size / 2, size + 50);
     return c;
   }
 
-  function checkReady(st) {
-    if (typeof qrcode === "undefined" || typeof JSZip === "undefined") { st.textContent = "A needed library didn't load. Check your internet connection and reload."; return false; }
-    if (!window.crypto || !crypto.subtle) { st.textContent = "This page must be opened from your https:// website (not from a downloaded file)."; return false; }
-    if (secret.value.length < 6) { st.textContent = "Please enter a secret phrase of at least 6 characters."; return false; }
-    return true;
+  function save(zip, name, st, done) {
+    zip.generateAsync({ type: "blob" }).then(function (content) {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(content);
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      if (done) done(); else st.textContent = "Downloaded " + name;
+    });
   }
 
+  // ---------- Step 1: QR codes ----------
   $("gen").onclick = function () {
-    if (!checkReady(status)) return;
+    if (typeof qrcode === "undefined" || typeof JSZip === "undefined") { status.textContent = "A needed library didn't load. Check your internet connection and reload."; return; }
+    if (!checkSecret(status, true)) return;
     var url = normalizedBase();
     if (!url) { status.textContent = "Please enter your website address starting with https://"; return; }
-    var a = parseInt($("from").value, 10), b = parseInt($("to").value, 10);
-    if (!a || !b || b < a) { status.textContent = "Check the first/last numbers."; return; }
-    sheet.innerHTML = "";
+    var groups = parseGroups();
+    if (!groups.length) { status.textContent = "Check the class list. Each line should look like 601=27."; return; }
+
     var jobs = [];
-    for (var i = a; i <= b; i++) jobs.push(i);
-    Promise.all(jobs.map(function (i) {
-      return codeFor(i).then(function (code) { return { i: i, code: code }; });
+    groups.forEach(function (g) { for (var i = 1; i <= g.count; i++) jobs.push({ g: g.name, n: i }); });
+    sheet.innerHTML = "";
+    Promise.all(jobs.map(function (j) {
+      return codeFor(j.g, j.n).then(function (code) { j.code = code; return j; });
     })).then(function (list) {
-      list.forEach(function (item) {
+      var holders = {};
+      groups.forEach(function (g) {
+        var div = document.createElement("div"); div.className = "group";
+        var h = document.createElement("h2"); h.textContent = "Class " + g.name;
+        var grid = document.createElement("div"); grid.className = "grid";
+        div.appendChild(h); div.appendChild(grid); sheet.appendChild(div);
+        holders[g.name] = grid;
+      });
+      list.forEach(function (j) {
         var card = document.createElement("div"); card.className = "card";
-        var c = makeCanvas(url + "?id=" + item.code, pad(item.i));
-        c.dataset.id = pad(item.i);
+        var c = makeCanvas(url + "?id=" + j.code, label(j.g, j.n));
+        c.dataset.label = label(j.g, j.n);
         card.appendChild(c);
-        sheet.appendChild(card);
+        holders[j.g].appendChild(card);
       });
       status.textContent = "Made " + list.length + " QR codes.";
       zipBtn.disabled = false; printBtn.disabled = false;
@@ -152,41 +224,184 @@
     status.textContent = "Building ZIP…";
     canvases.forEach(function (c) {
       c.toBlob(function (blob) {
-        zip.file("qr-" + c.dataset.id + ".png", blob);
+        zip.file("qr-" + c.dataset.label + ".png", blob);
         if (++done === canvases.length) save(zip, "qr-codes.zip", status);
       });
     });
   };
+  printBtn.onclick = function () { window.print(); };
 
-  function save(zip, name, st) {
-    zip.generateAsync({ type: "blob" }).then(function (content) {
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(content);
-      a.download = name;
-      document.body.appendChild(a); a.click(); a.remove();
-      st.textContent = "Downloaded " + name;
+  // ---------- Step 2: read file names ----------
+  var rows = []; // {file, group, num, skip}
+
+  // "601-05.wav", "601_5", "tos 7", "TOS-07 (1).m4a" -> {group, num}
+  function parseName(name, groups) {
+    var stem = name.replace(/\.[^.]+$/, "").trim().toUpperCase();
+    for (var i = 0; i < groups.length; i++) {
+      var g = groups[i].name;
+      if (stem.indexOf(g) === 0) {
+        var m = /^[\s\-_.]*0*(\d+)(?!\d)/.exec(stem.slice(g.length));
+        if (m) return { group: g, num: parseInt(m[1], 10) };
+      }
+    }
+    return { group: "", num: "" };
+  }
+
+  function validRow(r, groups) {
+    if (r.skip) return null;
+    var g = groups.filter(function (x) { return x.name === r.group; })[0];
+    if (!g) return "choose a class";
+    var n = parseInt(r.num, 10);
+    if (!n || n < 1) return "enter a number";
+    if (n > g.count) return "number is higher than the class size (" + g.count + ")";
+    return null;
+  }
+
+  function renderTable() {
+    var groups = parseGroups(), wrap = $("tablewrap");
+    if (!rows.length) { wrap.innerHTML = ""; $("missing").textContent = ""; convertBtn.disabled = true; return; }
+    // find duplicates
+    var seen = {}, dupes = {};
+    rows.forEach(function (r, i) {
+      if (r.skip || validRow(r, groups)) return;
+      var k = label(r.group, parseInt(r.num, 10));
+      (seen[k] = seen[k] || []).push(i);
+    });
+    Object.keys(seen).forEach(function (k) { if (seen[k].length > 1) seen[k].forEach(function (i) { dupes[i] = true; }); });
+
+    var html = "<table><tr><th></th><th>File</th><th>Class</th><th>Number</th><th>Status</th><th>Skip</th></tr>";
+    var problems = 0;
+    rows.forEach(function (r, i) {
+      var err = validRow(r, groups), st, cls = "";
+      if (r.skip) { st = "skipped"; cls = "skip"; }
+      else if (err) { st = '<span class="bad">' + err + "</span>"; problems++; }
+      else if (dupes[i]) { st = '<span class="bad">two files for ' + label(r.group, parseInt(r.num, 10)) + "</span>"; cls = "dupe"; problems++; }
+      else { st = '<span class="good">✓ ' + label(r.group, parseInt(r.num, 10)) + "</span>"; }
+      html += '<tr class="' + cls + '"><td><button class="small" data-play="' + i + '">▶</button></td>' +
+        '<td class="fn">' + escapeHtml(r.file.name) + "</td>" +
+        '<td><select data-g="' + i + '"><option value="">?</option>' +
+        groups.map(function (g) { return '<option' + (g.name === r.group ? " selected" : "") + ">" + g.name + "</option>"; }).join("") +
+        "</select></td>" +
+        '<td><input type="text" inputmode="numeric" data-n="' + i + '" value="' + escapeHtml(String(r.num)) + '"></td>' +
+        "<td>" + st + "</td>" +
+        '<td><input type="checkbox" data-s="' + i + '"' + (r.skip ? " checked" : "") + "></td></tr>";
+    });
+    html += "</table>";
+    wrap.innerHTML = html;
+
+    // missing numbers per class
+    var have = {};
+    rows.forEach(function (r) { if (!r.skip && !validRow(r, groups)) have[label(r.group, parseInt(r.num, 10))] = true; });
+    var lines = groups.map(function (g) {
+      var miss = [];
+      for (var n = 1; n <= g.count; n++) if (!have[label(g.name, n)]) miss.push(n);
+      return "<b>" + g.name + "</b>: " + (miss.length === 0 ? "all " + g.count + " have recordings" :
+        (g.count - miss.length) + " of " + g.count + " here. Still missing: " + miss.join(", "));
+    });
+    $("missing").innerHTML = lines.join("<br>");
+    var usable = rows.filter(function (r) { return !r.skip; }).length;
+    convertBtn.disabled = problems > 0 || usable === 0;
+    $("check").textContent = problems ? problems + " file(s) need attention before converting." : "";
+  }
+
+  function escapeHtml(s) { return s.replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  $("files").onchange = function () {
+    var groups = parseGroups();
+    rows = Array.prototype.map.call($("files").files, function (f) {
+      var p = parseName(f.name, groups);
+      return { file: f, group: p.group, num: p.num, skip: false };
+    });
+    rows.sort(function (a, b) { return a.file.name.localeCompare(b.file.name, undefined, { numeric: true }); });
+    renderTable();
+  };
+
+  var player = new Audio(), playingIdx = -1;
+  $("tablewrap").addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.dataset.g !== undefined) rows[t.dataset.g].group = t.value;
+    else if (t.dataset.s !== undefined) rows[t.dataset.s].skip = t.checked;
+    else if (t.dataset.n !== undefined) rows[t.dataset.n].num = t.value.trim();
+    renderTable();
+  });
+  $("tablewrap").addEventListener("click", function (e) {
+    var i = e.target.dataset && e.target.dataset.play;
+    if (i === undefined) return;
+    if (playingIdx === +i && !player.paused) { player.pause(); return; }
+    playingIdx = +i;
+    player.src = URL.createObjectURL(rows[i].file);
+    player.play().catch(function () { status2.textContent = "This file can't be played in the browser."; });
+  });
+
+  // ---------- Step 2: convert ----------
+  var TARGET_RATE = 44100, KBPS = 64;
+
+  function toMonoMp3(file, normalize) {
+    return file.arrayBuffer().then(function (buf) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      var ctx = new AC();
+      return new Promise(function (res, rej) { ctx.decodeAudioData(buf, res, rej); }).then(function (decoded) {
+        ctx.close();
+        var length = Math.ceil(decoded.duration * TARGET_RATE);
+        var off = new OfflineAudioContext(1, length, TARGET_RATE); // mixes down to mono
+        var src = off.createBufferSource();
+        src.buffer = decoded; src.connect(off.destination); src.start();
+        return off.startRendering();
+      });
+    }).then(function (rendered) {
+      var data = rendered.getChannelData(0), gain = 1;
+      if (normalize) {
+        var peak = 0;
+        for (var i = 0; i < data.length; i++) { var a = Math.abs(data[i]); if (a > peak) peak = a; }
+        if (peak > 0.001) gain = Math.min(0.9 / peak, 4);
+      }
+      var pcm = new Int16Array(data.length);
+      for (var j = 0; j < data.length; j++) {
+        var v = Math.max(-1, Math.min(1, data[j] * gain));
+        pcm[j] = v < 0 ? v * 0x8000 : v * 0x7fff;
+      }
+      var enc = new lamejs.Mp3Encoder(1, TARGET_RATE, KBPS), parts = [], block = 1152;
+      for (var k = 0; k < pcm.length; k += block) {
+        var chunk = enc.encodeBuffer(pcm.subarray(k, k + block));
+        if (chunk.length) parts.push(chunk);
+      }
+      var end = enc.flush();
+      if (end.length) parts.push(end);
+      return new Blob(parts, { type: "audio/mpeg" });
     });
   }
 
-  printBtn.onclick = function () { window.print(); };
+  convertBtn.onclick = function () {
+    if (typeof lamejs === "undefined" || typeof JSZip === "undefined") { status2.textContent = "A needed library didn't load. Check your internet connection and reload."; return; }
+    if (!checkSecret(status2, true)) return;
+    var groups = parseGroups();
+    var todo = rows.filter(function (r) { return !r.skip && !validRow(r, groups); });
+    var zip = new JSZip(), prog = $("prog"), i = 0, failed = [], bytes = 0, normalize = $("norm").checked;
+    prog.hidden = false; prog.max = todo.length; prog.value = 0;
+    convertBtn.disabled = true;
 
-  $("rename").onclick = function () {
-    if (!checkReady(status2)) return;
-    var files = $("files").files;
-    if (!files.length) { status2.textContent = "Choose your .mp3 files first."; return; }
-    var zip = new JSZip(), skipped = [], count = 0;
-    var jobs = Array.prototype.map.call(files, function (f) {
-      var m = /^(\d+)\.mp3$/i.exec(f.name);
-      if (!m) { skipped.push(f.name); return Promise.resolve(); }
-      return codeFor(m[1]).then(function (code) { zip.file(code + ".mp3", f); count++; });
-    });
-    status2.textContent = "Working…";
-    Promise.all(jobs).then(function () {
-      if (!count) { status2.textContent = "No files named like 001.mp3 were found."; return; }
-      save(zip, "renamed-audio.zip", status2);
-      if (skipped.length) status2.textContent = "Renamed " + count + ". Skipped: " + skipped.join(", ");
-      else status2.textContent = "Renamed " + count + " files.";
-    });
+    function next() {
+      if (i >= todo.length) {
+        prog.hidden = true;
+        if (!Object.keys(zip.files).length) { status2.textContent = "Nothing could be converted."; renderTable(); return; }
+        save(zip, "renamed-audio.zip", status2, function () {
+          status2.textContent = "Done: " + (todo.length - failed.length) + " files, about " + (bytes / 1048576).toFixed(1) + " MB in total." +
+            (failed.length ? " Could not convert: " + failed.join(", ") : "");
+          renderTable();
+        });
+        return;
+      }
+      var r = todo[i], n = parseInt(r.num, 10);
+      status2.textContent = "Converting " + (i + 1) + " of " + todo.length + ": " + r.file.name;
+      codeFor(r.group, n).then(function (code) {
+        return toMonoMp3(r.file, normalize).then(function (blob) {
+          zip.file(code + ".mp3", blob); bytes += blob.size;
+        });
+      }).catch(function () { failed.push(r.file.name); }).then(function () {
+        prog.value = ++i; next();
+      });
+    }
+    next();
   };
 })();
 </script>
